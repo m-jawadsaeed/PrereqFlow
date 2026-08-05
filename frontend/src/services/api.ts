@@ -1,7 +1,7 @@
 import axios from "axios";
 import type { CourseWithRelations, Course, ApiResponse } from "@/types";
 
-const api = axios.create({ baseURL: "http://localhost:5000/api" });
+const api = axios.create({ baseURL: import.meta.env.VITE_API_BASE_URL });
 
 export async function fetchCourses(): Promise<CourseWithRelations[]> {
   const res = await api.get<ApiResponse<CourseWithRelations[]>>("/courses");
