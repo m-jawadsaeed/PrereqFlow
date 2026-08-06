@@ -1,8 +1,8 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useApi } from "@/hooks/useApi";
 import { fetchCourses, fetchTransitivePrereqs, fetchShortestPath } from "@/services/api";
-import { Badge, Button, Loading, Error } from "@/components";
+import { Button, LoadingSpinner, ErrorState, CourseCard } from "@/components";
 import type { CourseWithRelations, Course } from "@/types";
 
 const SEMESTER_NAMES = [
@@ -11,7 +11,8 @@ const SEMESTER_NAMES = [
 ];
 
 export function FlowPage() {
-  const { data: courses, loading, error, refetch } = useApi(fetchCourses);
+  const fetcher = useMemo(() => fetchCourses, []);
+  const { data: courses, loading, error, refetch } = useApi(fetcher);
   const [completed, setCompleted] = useState<string[]>([]);
   const [currentSem, setCurrentSem] = useState(1);
 
@@ -26,10 +27,25 @@ export function FlowPage() {
   const [pathError, setPathError] = useState("");
 
   const toggleCourse = useCallback((code: string) => {
-    setCompleted((prev) =>
-      prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code]
-    );
-  }, []);
+    setCompleted((prev) => {
+      if (!prev.includes(code)) return [...prev, code];
+      const toRemove = new Set<string>([code]);
+      if (courses) {
+        const byCode = new Map(courses.map((c) => [c.code, c]));
+        const queue = [code];
+        while (queue.length) {
+          const cur = queue.shift()!;
+          for (const dep of byCode.get(cur)?.dependents ?? []) {
+            if (!toRemove.has(dep.code)) {
+              toRemove.add(dep.code);
+              queue.push(dep.code);
+            }
+          }
+        }
+      }
+      return prev.filter((c) => !toRemove.has(c));
+    });
+  }, [courses]);
 
   const resetAll = useCallback(() => {
     setCompleted([]);
@@ -65,8 +81,8 @@ export function FlowPage() {
     }
   };
 
-  if (loading) return <Loading />;
-  if (error) return <Error message={error} onRetry={refetch} />;
+  if (loading) return <LoadingSpinner />;
+  if (error) return <ErrorState message={error} onRetry={refetch} />;
   if (!courses) return null;
 
   function getCourseStatus(course: CourseWithRelations) {
@@ -150,34 +166,14 @@ export function FlowPage() {
         <div className="mb-6">
           <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">Pending from Previous Semesters</p>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {prevUndone.map((course) => {
-              const status = getCourseStatus(course);
-              return (
-                <button
-                  key={course.id}
-                  onClick={() => toggleCourse(course.code)}
-                  disabled={status === "locked"}
-                  className={`h-28 text-left rounded-lg border p-4 transition-all flex flex-col justify-between ${
-                    status === "completed"
-                      ? "border-emerald-300 bg-emerald-50"
-                      : status === "available"
-                      ? "border-blue-300 bg-blue-50 hover:bg-blue-100 cursor-pointer"
-                      : "border-gray-200 bg-gray-50 opacity-50 cursor-not-allowed"
-                  }`}
-                >
-                  <div>
-                    <p className="font-medium text-sm leading-tight">{course.name}</p>
-                    <p className="text-xs text-gray-400 mt-1">Sem {course.semester}</p>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <Badge variant="secondary">{course.code}</Badge>
-                    <Badge>{course.creditHours} CH</Badge>
-                    {status === "completed" && <Badge variant="green">Done</Badge>}
-                    {status === "locked" && <Badge variant="red">Locked</Badge>}
-                  </div>
-                </button>
-              );
-            })}
+            {prevUndone.map((course) => (
+              <CourseCard
+                key={course.code}
+                course={course}
+                status={getCourseStatus(course)}
+                onClick={() => toggleCourse(course.code)}
+              />
+            ))}
           </div>
         </div>
       )}
@@ -185,39 +181,15 @@ export function FlowPage() {
       <div className="mb-10">
         <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">Semester {currentSem} Courses</p>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {semCourses.map((course) => {
-            const status = getCourseStatus(course);
-            const missing = course.prerequisites.filter((p) => !completed.includes(p.code));
-
-            return (
-              <button
-                key={course.id}
-                onClick={() => toggleCourse(course.code)}
-                disabled={status === "locked"}
-                className={`h-28 text-left rounded-lg border p-4 transition-all flex flex-col justify-between ${
-                  status === "completed"
-                    ? "border-emerald-300 bg-emerald-50"
-                    : status === "available"
-                    ? "border-blue-300 bg-blue-50 hover:bg-blue-100 cursor-pointer"
-                    : "border-gray-200 bg-gray-50 opacity-50 cursor-not-allowed"
-                }`}
-              >
-                <div>
-                  <p className="font-medium text-sm leading-tight">{course.name}</p>
-                  {missing.length > 0 && (
-                    <p className="text-xs text-red-500 mt-1">Needs: {missing.map((m) => m.code).join(", ")}</p>
-                  )}
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <Badge variant="secondary">{course.code}</Badge>
-                  <Badge>{course.creditHours} CH</Badge>
-                  {status === "completed" && <Badge variant="green">Done</Badge>}
-                  {status === "available" && <Badge variant="blue">Ready</Badge>}
-                  {status === "locked" && <Badge variant="red">Locked</Badge>}
-                </div>
-              </button>
-            );
-          })}
+          {semCourses.map((course) => (
+            <CourseCard
+              key={course.code}
+              course={course}
+              status={getCourseStatus(course)}
+              missing={course.prerequisites.filter((p) => !completed.includes(p.code)).map((p) => p.code)}
+              onClick={() => toggleCourse(course.code)}
+            />
+          ))}
         </div>
       </div>
 
@@ -244,7 +216,7 @@ export function FlowPage() {
             <p className="text-xs text-gray-400 mb-2">Graph query: traverses prerequisite chain to find all dependencies</p>
             <div className="flex flex-wrap gap-2">
               {transientResult.map((c) => (
-                <div key={c.id} className="rounded-lg border bg-gray-50 px-3 py-2">
+                <div key={c.code} className="rounded-lg border bg-gray-50 px-3 py-2">
                   <p className="text-sm font-medium">{c.code}</p>
                   <p className="text-xs text-gray-400">Sem {c.semester}</p>
                 </div>
@@ -290,7 +262,7 @@ export function FlowPage() {
             <p className="text-xs text-gray-400 mb-2">Graph query: finds shortest path using shortestPath()</p>
             <div className="flex items-center gap-2 flex-wrap">
               {pathResult.map((c, i) => (
-                <div key={c.id} className="flex items-center gap-2">
+                <div key={c.code} className="flex items-center gap-2">
                   {i > 0 && <span className="text-gray-300">→</span>}
                   <div className="rounded-lg border bg-gray-50 px-3 py-2">
                     <p className="text-sm font-medium">{c.code}</p>

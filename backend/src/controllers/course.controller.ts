@@ -10,16 +10,6 @@ export async function getAllCourses(_req: Request, res: Response) {
   }
 }
 
-export async function getCourseById(req: Request<{ id: string }>, res: Response) {
-  try {
-    const course = await courseService.getCourseById(req.params.id);
-    if (!course) return res.status(404).json({ success: false, error: "Course not found" });
-    res.json({ success: true, data: course });
-  } catch (error) {
-    res.status(500).json({ success: false, error: "Failed to fetch course" });
-  }
-}
-
 export async function getTransitivePrereqs(req: Request<{ courseCode: string }>, res: Response) {
   try {
     const prereqs = await courseService.getTransitivePrereqs(req.params.courseCode);

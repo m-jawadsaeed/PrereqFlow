@@ -1,4 +1,4 @@
-# CourseGraph
+# PrereqFlow
 
 BSCS Course Prerequisite System — Graph-based prerequisite tracking using CognoDB.
 
@@ -7,6 +7,7 @@ BSCS Course Prerequisite System — Graph-based prerequisite tracking using Cogn
 - 42 BSCS courses across 8 semesters with realistic prerequisite chains
 - Semester-by-semester flow with locked/unlocked states
 - Mark courses complete — prerequisites unlock automatically
+- Unchecking a course cascades and unchecks all its dependents
 - Multi-hop prerequisite traversal — finds all transitive dependencies
 - Shortest path between any two courses
 - Pending courses from previous semesters shown when navigating
@@ -24,7 +25,7 @@ CognoDB (Graph Database)
 ## Folder Structure
 
 ```
-CourseGraph/
+PrereqFlow/
 ├── backend/
 │   ├── src/
 │   │   ├── config/db.ts
@@ -39,17 +40,19 @@ CourseGraph/
 │   └── tsconfig.json
 └── frontend/
     ├── src/
-    │   ├── components/index.tsx
+    │   ├── components/
+    │   │   ├── index.tsx
+    │   │   └── CourseCard.tsx
     │   ├── hooks/useApi.ts
     │   ├── pages/
     │   │   ├── HomePage.tsx
-    │   │   ├── FlowPage.tsx
-    │   │   └── CourseDetailPage.tsx
+    │   │   └── FlowPage.tsx
     │   ├── services/api.ts
     │   ├── types/index.ts
     │   ├── App.tsx
     │   ├── main.tsx
     │   └── index.css
+    ├── .env.example
     ├── package.json
     └── vite.config.ts
 ```
@@ -91,24 +94,22 @@ Single hop — returns each course with its direct prerequisites and dependents.
 ### Multi-hop Prerequisite Traversal
 
 ```cypher
-MATCH (c:Course {code: $code})
-MATCH path = (c)-[:PREREQUISITE*2..]->(prereq:Course)
+MATCH path = (c:Course {code: $code})-[:PREREQUISITE*2..]->(prereq:Course)
 RETURN DISTINCT prereq
 ORDER BY prereq.semester, prereq.code
 ```
 
-Finds ALL transitive prerequisites (2+ hops). Example: CS601 (Machine Learning) depends on CS101 (Programming Fundamentals) through the chain CS601→CS503→CS401→CS301→CS201→CS101. This is impossible with a single SQL JOIN — it requires recursive CTEs.
+Finds ALL transitive prerequisites (2+ hops). Example: CS601 depends on CS101 through the chain CS601→CS503→CS401→CS301→CS201→CS101. This is impossible with a single SQL JOIN — it requires recursive CTEs.
 
 ### Shortest Path Between Two Courses
 
 ```cypher
 MATCH (a:Course {code: $from}), (b:Course {code: $to})
-MATCH path = (b)-[:PREREQUISITE*1..8]->(a)
-RETURN [n IN nodes(path) | n] AS nodes
-LIMIT 1
+MATCH path = shortestPath((b)-[:PREREQUISITE*1..8]->(a))
+RETURN nodes(path) AS nodes
 ```
 
-Finds shortest prerequisite chain between any two courses. The relationship direction is `(dependent)-[:PREREQUISITE]->(prerequisite)`, so to find path FROM CS101 TO CS601, we traverse FROM CS601 TO CS101 and reverse the results.
+Uses Neo4j's built-in `shortestPath()` function to find the shortest prerequisite chain between any two courses. The relationship direction is `(dependent)-[:PREREQUISITE]->(prerequisite)`, so to find path FROM CS101 TO CS601, we traverse FROM CS601 TO CS101 and reverse the results.
 
 Example: CS101 → CS201 → CS301 → CS401 → CS503 → CS601
 
@@ -126,37 +127,6 @@ SET c.name = $name, c.semester = $semester, c.creditHours = $creditHours
 ```cypher
 MATCH (c:Course {code: $c}), (p:Course {code: $p})
 MERGE (c)-[:PREREQUISITE]->(p)
-```
-
-## Prerequisite Chain
-
-```
-Programming Fundamentals (Sem 1)
-    → Object Oriented Programming (Sem 2)
-        → Data Structures (Sem 3)
-            → Algorithms (Sem 4)
-                → Operating Systems (Sem 4)
-                    → Computer Networks (Sem 5)
-                → Artificial Intelligence (Sem 5)
-                    → Machine Learning (Sem 6)
-                        → Deep Learning (Sem 8)
-                        → Data Mining (Sem 7)
-            → Database Systems (Sem 3)
-                → Software Engineering (Sem 4)
-                    → Final Year Project I (Sem 7)
-                        → Final Year Project II (Sem 8)
-                → Web Engineering (Sem 5)
-                    → Mobile Application Development (Sem 6)
-        → Theory of Automata (Sem 4)
-            → Compiler Construction (Sem 6)
-    → Digital Logic Design (Sem 2)
-        → Computer Organization (Sem 3)
-Computer Networks (Sem 5)
-    → Information Security (Sem 6)
-        → Cyber Security (Sem 8)
-    → Cloud Computing (Sem 7)
-    → Blockchain Fundamentals (Sem 8)
-    → DevOps (Sem 7)
 ```
 
 ## Setup
@@ -177,6 +147,13 @@ PORT=5000
 DB_URI=bolt+s://your-instance-id.databases.cognodb.cloud
 DB_USER=cognodb
 DB_PASSWORD=your-password
+FRONTEND_URL=http://localhost:5173
+```
+
+Create `frontend/.env`:
+
+```
+VITE_API_URL=http://localhost:5000/api
 ```
 
 ### Install & Run
@@ -201,10 +178,9 @@ cd frontend && npm run dev
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | GET | /api/courses | All courses with prerequisites + dependents |
-| GET | /api/courses/:id | Single course with prerequisites + dependents |
 | GET | /api/courses/transitive-prereqs/:courseCode | All transitive prerequisites (multi-hop) |
 | GET | /api/courses/shortest-path?from=X&to=Y | Shortest path between two courses |
-| GET | /api/health | Health check |
+| GET | /api/health | Health check (returns 503 if DB is down) |
 
 ## Why Graph Database?
 
@@ -252,7 +228,7 @@ RETURN DISTINCT prereq
 
 -- Shortest path: 3 lines
 MATCH (a:Course {code: $from}), (b:Course {code: $to})
-MATCH path = (b)-[:PREREQUISITE*1..8]->(a)
+MATCH path = shortestPath((b)-[:PREREQUISITE*1..8]->(a))
 RETURN [n IN nodes(path) | n.code] AS chain
 ```
 

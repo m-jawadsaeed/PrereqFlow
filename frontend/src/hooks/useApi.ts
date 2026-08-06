@@ -17,7 +17,7 @@ export function useApi<T>(fetcher: () => Promise<T>) {
       .catch((e) => { if (!cancelled) setError(e instanceof Error ? e.message : "Error"); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [trigger]);
+  }, [trigger, fetcher]);
 
   return { data, loading, error, refetch: () => setTrigger((p) => p + 1) };
 }

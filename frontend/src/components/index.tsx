@@ -1,3 +1,5 @@
+export { CourseCard } from "./CourseCard";
+
 import type { ReactNode } from "react";
 
 export function Badge({ children, variant = "default", className = "" }: { children: ReactNode; variant?: "default" | "secondary" | "green" | "red" | "yellow" | "blue"; className?: string }) {
@@ -33,7 +35,7 @@ export function Button({ children, onClick, className = "", disabled = false, va
   );
 }
 
-export function Loading() {
+export function LoadingSpinner() {
   return (
     <div className="flex justify-center py-20">
       <div className="h-8 w-8 animate-spin rounded-full border-4 border-gray-300 border-t-gray-800" />
@@ -41,7 +43,7 @@ export function Loading() {
   );
 }
 
-export function Error({ message, onRetry }: { message: string; onRetry?: () => void }) {
+export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
     <div className="py-20 text-center">
       <p className="text-red-500">{message}</p>

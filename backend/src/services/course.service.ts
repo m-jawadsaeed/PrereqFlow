@@ -22,30 +22,6 @@ export async function getAllCourses(): Promise<CourseWithRelations[]> {
   }
 }
 
-export async function getCourseById(id: string): Promise<CourseWithRelations | null> {
-  const session = getSession();
-  try {
-    const result = await session.run(
-      `MATCH (c:Course)
-       WHERE c.code = $id
-       OPTIONAL MATCH (c)-[:PREREQUISITE]->(pre:Course)
-       OPTIONAL MATCH (dep)-[:PREREQUISITE]->(c)
-       RETURN c, collect(DISTINCT pre) AS prereqs, collect(DISTINCT dep) AS deps`,
-      { id }
-    );
-
-    if (result.records.length === 0) return null;
-
-    const record = result.records[0];
-    const course = extractCourse(record.get("c") as Neo4jNode);
-    const prereqs = (record.get("prereqs") as Neo4jNode[]).map(extractCourse);
-    const deps = (record.get("deps") as Neo4jNode[]).map(extractCourse);
-    return { ...course, prerequisites: prereqs, dependents: deps };
-  } finally {
-    await session.close();
-  }
-}
-
 export async function getTransitivePrereqs(courseCode: string): Promise<Course[]> {
   const session = getSession();
   try {
@@ -66,9 +42,8 @@ export async function getShortestPath(from: string, to: string): Promise<Course[
   try {
     const result = await session.run(
       `MATCH (a:Course {code: $from}), (b:Course {code: $to})
-       MATCH path = (b)-[:PREREQUISITE*1..8]->(a)
-       RETURN [n IN nodes(path) | n] AS nodes
-       LIMIT 1`,
+       MATCH path = shortestPath((b)-[:PREREQUISITE*1..8]->(a))
+       RETURN nodes(path) AS nodes`,
       { from, to }
     );
 

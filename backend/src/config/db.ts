@@ -23,6 +23,21 @@ export function getSession(): Session {
   return driver.session();
 }
 
+export async function isDBConnected(): Promise<boolean> {
+  if (!driver) return false;
+  try {
+    const session = driver.session();
+    try {
+      await session.run("RETURN 1");
+      return true;
+    } finally {
+      await session.close();
+    }
+  } catch {
+    return false;
+  }
+}
+
 export async function closeDB(): Promise<void> {
   if (driver) {
     await driver.close();

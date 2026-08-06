@@ -23,7 +23,7 @@ export type Neo4jNode = Node<number | bigint, Record<string, unknown>>;
 
 export function extractCourse(node: Neo4jNode): Course {
   return {
-    id: node.elementId,
+    id: String(node.properties["code"]),
     name: String(node.properties["name"]),
     code: String(node.properties["code"]),
     semester: Number(node.properties["semester"]),

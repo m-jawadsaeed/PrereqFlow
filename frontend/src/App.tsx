@@ -1,7 +1,6 @@
 import { BrowserRouter, Routes, Route, Link, Outlet } from "react-router-dom";
 import { HomePage } from "@/pages/HomePage";
 import { FlowPage } from "@/pages/FlowPage";
-import { CourseDetailPage } from "@/pages/CourseDetailPage";
 
 function Layout() {
   return (
@@ -26,7 +25,6 @@ export default function App() {
         <Route element={<Layout />}>
           <Route path="/" element={<HomePage />} />
           <Route path="/flow" element={<FlowPage />} />
-          <Route path="/courses/:id" element={<CourseDetailPage />} />
         </Route>
       </Routes>
     </BrowserRouter>
