@@ -12,6 +12,14 @@ BSCS Course Prerequisite System — Graph-based prerequisite tracking using Cogn
 - Shortest path between any two courses
 - Pending courses from previous semesters shown when navigating
 
+## Screenshots
+
+### Home Page
+![Home Page](screenshots/home.png)
+
+### Flow Page
+![Flow Page](screenshots/flow.png)
+
 ## Architecture
 
 ```
