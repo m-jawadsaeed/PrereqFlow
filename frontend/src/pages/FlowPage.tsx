@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo } from "react";
+import { useState, useCallback, useMemo, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useApi } from "@/hooks/useApi";
 import { fetchCourses, fetchTransitivePrereqs, fetchShortestPath } from "@/services/api";
@@ -13,8 +13,30 @@ const SEMESTER_NAMES = [
 export function FlowPage() {
   const fetcher = useMemo(() => fetchCourses, []);
   const { data: courses, loading, error, refetch } = useApi(fetcher);
-  const [completed, setCompleted] = useState<string[]>([]);
-  const [currentSem, setCurrentSem] = useState(1);
+  const [completed, setCompleted] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem("prereqflow-completed");
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [currentSem, setCurrentSem] = useState(() => {
+    try {
+      const saved = localStorage.getItem("prereqflow-semester");
+      return saved ? Number(saved) : 1;
+    } catch {
+      return 1;
+    }
+  });
+
+  useEffect(() => {
+    localStorage.setItem("prereqflow-completed", JSON.stringify(completed));
+  }, [completed]);
+
+  useEffect(() => {
+    localStorage.setItem("prereqflow-semester", String(currentSem));
+  }, [currentSem]);
 
   const [transientCode, setTransientCode] = useState("");
   const [transientResult, setTransientResult] = useState<Course[]>([]);
